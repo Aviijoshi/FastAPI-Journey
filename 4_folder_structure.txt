@@ -1,0 +1,353 @@
+Recommended FastAPI folder structure
+fastapi_project/
+│
+├── app/
+│   ├── main.py
+│   │
+│   ├── core/
+│   │   ├── config.py
+│   │   ├── security.py
+│   │   └── database.py
+│   │
+│   ├── models/
+│   │   ├── user_model.py
+│   │   └── product_model.py
+│   │
+│   ├── schemas/
+│   │   ├── user_schema.py
+│   │   └── product_schema.py
+│   │
+│   ├── routes/
+│   │   ├── user_routes.py
+│   │   └── product_routes.py
+│   │
+│   ├── services/
+│   │   ├── user_service.py
+│   │   └── product_service.py
+│   │
+│   ├── repositories/
+│   │   ├── user_repository.py
+│   │   └── product_repository.py
+│   │
+│   └── dependencies/
+│       └── auth_dependency.py
+│
+├── .env
+├── .gitignore
+├── requirements.txt
+└── README.md
+
+Simple meaning
+app/
+Ye main application folder hai. FastAPI ka saara actual code iske andar hota hai.
+main.py
+Ye project ka entry point hota hai.
+
+Yahin:
+- FastAPI app create hoti hai
+- Routes connect hote hain
+- App start hoti hai
+from fastapi import FastAPI
+
+app = FastAPI()
+
+@app.get("/")
+def home():
+    return {"message": "API running"}
+
+Agar routes alag files me hain:
+from fastapi import FastAPI
+from app.routes.product_routes import router as product_router
+
+app = FastAPI()
+
+app.include_router(product_router)
+
+Run:
+fastapi dev app/main.py
+
+core/
+Is folder me project ki important central settings hoti hain.
+config.py
+Environment variables ko read karta hai.
+from pydantic_settings import BaseSettings
+
+class Settings(BaseSettings):
+    DATABASE_URL: str
+    SECRET_KEY: str
+
+    class Config:
+        env_file = ".env"
+
+settings = Settings()
+
+database.py
+Database connection aur session yahan hota hai.
+engine = create_engine(settings.DATABASE_URL)
+
+security.py
+Security-related code:
+- Password hashing
+- JWT token creation
+- Token verification
+Yaad rakho:
+core = project ka central control room
+
+models/
+Models database tables ka structure define karte hain.
+
+Example:
+class User(Base):
+    __tablename__ = "users"
+
+    id = Column(Integer, primary_key=True)
+    name = Column(String)
+    email = Column(String, unique=True)
+
+Ye decide karta hai ki database me table kaisa dikhega.
+models = Database table ka design
+
+schemas/
+Schemas request aur response data ko validate karte hain.
+
+Example:
+from pydantic import BaseModel
+
+class ProductDTO(BaseModel):
+    title: str
+    price: int
+    count: int
+
+Agar user galat data bhejta hai:
+{
+  "title": "Laptop",
+  "price": "wrong"
+}
+
+To Pydantic validation error dega.
+
+Schemas ke common types:
+class ProductCreate(BaseModel):
+    title: str
+    price: int
+
+class ProductResponse(BaseModel):
+    id: int
+    title: str
+    price: int
+
+Yaad rakho:
+schemas = API ke input-output ka gatekeeper
+
+Model vs Schema
+Model	Schema
+Database ke liye	API request/response ke liye
+Table define karta hai	Data validate karta hai
+SQLAlchemy	Pydantic
+routes/
+Routes me API endpoints hote hain.
+
+Example:
+from fastapi import APIRouter
+
+router = APIRouter(prefix="/products", tags=["Products"])
+
+@router.get("/")
+def get_products():
+    return {"message": "All products"}
+
+@router.post("/")
+def create_product():
+    return {"message": "Product created"}
+
+main.py me connect:
+app.include_router(product_router)
+
+Routes ka kaam:
+- Request receive karna
+- Data service ko dena
+- Response return karna
+routes = API ke doors
+
+services/
+Services me actual business logic hoti hai.
+
+Example:
+def calculate_total(price: int, count: int):
+    return price * count
+
+Route ke andar saara logic likhne ke bajaye service me rakhte hain.
+
+Route:
+@router.post("/")
+def create_product(product: ProductCreate):
+    return product_service.create_product(product)
+
+Service:
+def create_product(product):
+    total = product.price * product.count
+    return {
+        "title": product.title,
+        "total": total
+    }
+
+services = Actual kaam aur business rules
+
+repositories/
+Repository ka kaam database se directly baat karna hota hai.
+
+Example:
+class ProductRepository:
+
+    def get_all(self, db):
+        return db.query(Product).all()
+
+    def save(self, db, product):
+        db.add(product)
+        db.commit()
+        db.refresh(product)
+        return product
+
+Isme generally hota hai:
+- Database query
+- Insert
+- Update
+- Delete
+- Find by ID
+repositories = Database ka worker
+
+dependencies/
+Reusable dependencies yahan store hoti hain.
+
+Example:
+- Current logged-in user
+- Database session
+- Admin check
+- Authentication check
+def get_current_user():
+    # token verify
+    return user
+
+Route me:
+@router.get("/profile")
+def profile(user=Depends(get_current_user)):
+    return user
+
+dependencies = Common reusable helpers
+
+.env
+Sensitive configuration yahan store hoti hai.
+DATABASE_URL=postgresql://user:password@localhost/db
+SECRET_KEY=my-secret-key
+GOOGLE_CLIENT_ID=your-client-id
+
+Code me password directly nahi likhna chahiye:
+DATABASE_URL = "postgresql://user:password@localhost/db"
+
+Iske badle:
+DATABASE_URL = settings.DATABASE_URL
+
+Important:
+.env ko GitHub par upload mat karna.
+
+.gitignore me add karo:
+.env
+env/
+__pycache__/
+
+requirements.txt
+Project ki installed libraries ki list hoti hai.
+
+Example:
+fastapi[standard]
+sqlalchemy
+pydantic-settings
+python-dotenv
+python-jose
+passlib
+
+Install:
+pip install -r requirements.txt
+
+README.md
+Project documentation hoti hai.
+
+Isme likhte hain:
+- Project kya karta hai
+- Kaise install karein
+- Kaise run karein
+- APIs kaise use karein
+- Technologies used
+Request ka complete flow
+Suppose user product create karta hai:
+POST /products
+
+Flow:
+Client
+  ↓
+Route
+  ↓
+Schema validation
+  ↓
+Service logic
+  ↓
+Repository
+  ↓
+Database
+  ↓
+Response Schema
+  ↓
+Client
+
+Example:
+User request bhejta hai
+        ↓
+product_routes.py request receive karta hai
+        ↓
+ProductCreate data validate karta hai
+        ↓
+product_service.py business logic chalata hai
+        ↓
+product_repository.py database me save karta hai
+        ↓
+Response user ko milta hai
+
+Kis folder me kya yaad rakhna hai?
+main.py        = App start aur routes connect
+core           = Central settings, database, security
+models         = Database tables
+schemas        = Input/output validation
+routes         = API endpoints
+services       = Business logic
+repositories   = Database queries
+dependencies   = Reusable functions
+.env           = Secret configuration
+requirements   = Installed packages
+README         = Project documentation
+
+Small project ke liye
+Agar project chhota hai, itna structure enough hai:
+fastapi_project/
+│
+├── main.py
+├── schemas.py
+├── models.py
+├── database.py
+├── .env
+├── requirements.txt
+└── .gitignore
+
+Real production project ke liye
+Bada project ho to ye structure use karo:
+app/
+├── main.py
+├── core/
+├── models/
+├── schemas/
+├── routes/
+├── services/
+├── repositories/
+└── dependencies/
+
+Bas simple rule yaad rakho:
+Route request leta hai, Schema validate karta hai, Service decision leti hai, Repository database se baat karta hai, Model database table banata hai, aur Core poore project ki central settings sambhalta hai.
